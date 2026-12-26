@@ -1,0 +1,159 @@
+
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import { parseDependencies } from "../services/dependencyParser.js";
+
+const manifest = {
+  name: "demo-app",
+  dependencies: {
+    express: "^4.21.0",
+    "@babel/core": "^7.26.0",
+  },
+  devDependencies: {
+    nodemon: "^3.1.0",
+  },
+  optionalDependencies: {
+    fsevents: "^2.3.0",
+  },
+};
+
+test("parses exact versions from a modern lockfile", () => {
+  const lockfile = {
+    name: "demo-app",
+    lockfileVersion: 3,
+    packages: {
+      "": {
+        name: "demo-app",
+        dependencies: {
+          express: "^4.21.0",
+          "@babel/core": "^7.26.0",
+        },
+        devDependencies: {
+          nodemon: "^3.1.0",
+        },
+      },
+      "node_modules/express": {
+        version: "4.21.2",
+      },
+      "node_modules/@babel/core": {
+        version: "7.26.0",
+      },
+      "node_modules/nodemon": {
+        version: "3.1.9",
+        dev: true,
+      },
+      "node_modules/debug": {
+        version: "4.4.0",
+      },
+    },
+  };
+
+  const result = parseDependencies(manifest, lockfile);
+
+  assert.equal(result.exactVersionsAvailable, true);
+  assert.equal(result.totalDependencies, 4);
+
+  const express = result.dependencies.find(
+    (item) => item.name === "express"
+  );
+
+  assert.equal(express.version, "4.21.2");
+  assert.equal(express.isDirect, true);
+  assert.equal(express.dependencyType, "production");
+
+  const debug = result.dependencies.find(
+    (item) => item.name === "debug"
+  );
+
+  assert.equal(debug.isDirect, false);
+  assert.equal(debug.dependencyType, "transitive");
+});
+
+test("preserves version ranges without a lockfile", () => {
+  const result = parseDependencies(manifest);
+
+  assert.equal(result.exactVersionsAvailable, false);
+
+  const express = result.dependencies.find(
+    (item) => item.name === "express"
+  );
+
+  assert.equal(express.version, null);
+  assert.equal(express.versionSpec, "^4.21.0");
+});
+
+test("supports scoped package names", () => {
+  const lockfile = {
+    lockfileVersion: 3,
+    packages: {
+      "node_modules/@babel/core": {
+        version: "7.26.0",
+      },
+    },
+  };
+
+  const result = parseDependencies(manifest, lockfile);
+
+  assert.equal(result.dependencies[0].name, "@babel/core");
+});
+
+test("rejects unsupported lockfile versions", () => {
+  assert.throws(
+    () =>
+      parseDependencies(manifest, {
+        lockfileVersion: 99,
+        packages: {},
+      }),
+    /Unsupported/
+  );
+});
+
+test("rejects an invalid manifest", () => {
+  assert.throws(
+    () => parseDependencies(null),
+    /valid package.json/
+  );
+});
+test("accepts an empty manifest with zero dependencies", () => {
+  const result = parseDependencies({ name: "empty-app" });
+
+  assert.equal(result.totalDependencies, 0);
+  assert.equal(result.dependencies.length, 0);
+  assert.equal(result.exactVersionsAvailable, false);
+});
+
+test("rejects invalid dependency section types", () => {
+  assert.throws(
+    () =>
+      parseDependencies({
+        name: "invalid-app",
+        dependencies: "express",
+      }),
+    /dependencies must be an object/
+  );
+});
+
+test("rejects malformed modern lockfile packages", () => {
+  assert.throws(
+    () =>
+      parseDependencies(manifest, {
+        lockfileVersion: 3,
+        packages: "invalid",
+      }),
+    /Invalid package-lock.json/
+  );
+});
+
+test("rejects malformed lockfile package entries", () => {
+  assert.throws(
+    () =>
+      parseDependencies(manifest, {
+        lockfileVersion: 3,
+        packages: {
+          "node_modules/express": null,
+        },
+      }),
+    /Invalid package-lock.json/
+  );
+});
