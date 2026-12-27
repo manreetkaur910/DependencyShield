@@ -96,6 +96,34 @@ DependencyShield/
 └── README.md
 ```
 
+### Application Screenshots
+
+The following screenshots demonstrate the main features and workflows of DependencyShield.
+
+#### 1. Dashboard
+
+The main dashboard provides an overview of projects and vulnerability scanning activity.
+
+![DependencyShield Dashboard](screenshots/dashboard.png)
+
+#### 2. Dependency Scan Results
+
+Displays detected dependencies, vulnerability findings, severity information, and scan statistics.
+
+![Dependency Scan Results](screenshots/scan-results.png)
+
+#### 3. Vulnerability Details
+
+Provides detailed information about identified vulnerabilities, including advisory descriptions, affected versions, and available remediation information.
+
+![Vulnerability Details](screenshots/vulnerability-details.png)
+
+#### 4. Remediation Tracking
+
+Allows users to track vulnerability remediation through Open, In Progress, and Resolved statuses.
+
+![Remediation Tracking](screenshots/remediation-tracking.png)
+
 ## 5. Installation and Setup
 
 ### Prerequisites
@@ -225,23 +253,43 @@ The application queries vulnerabilities using package ecosystem, package name, a
 
 ## 8. Testing
 
-Backend tests use Node.js's built-in test runner.
+Backend tests use Node.js's built-in test runner to verify dependency parsing, vulnerability scanning, API response handling, and controller behavior.
 
-From the `server` directory:
+From the `server` directory, run:
 
 ```bash
 npm test
 ```
 
-Current automated test coverage includes:
+### Automated Test Coverage
 
-- Parsing modern npm lockfiles.
-- Preserving version specifications without a lockfile.
-- Handling scoped packages.
+The automated test suite includes:
+
+- Parsing modern npm lockfiles (versions 2 and 3).
+- Parsing legacy npm lockfiles (version 1).
+- Preserving version specifications when no lockfile is available.
+- Handling scoped packages and nested dependency paths.
 - Rejecting unsupported lockfile versions.
 - Validating malformed manifests and lockfile structures.
+- Recursively validating nested dependencies in legacy lockfiles.
 - Handling dependencies with unresolved versions.
-- Testing vulnerability scanning using mocked API responses.
+- Testing vulnerability scanning using mocked OSV.dev API responses.
+- Validating OSV.dev batch response structures and vulnerability details.
+- Handling API errors, invalid JSON responses, and request failures.
+- Maintaining consistent dependency totals in scan history.
+- Handling duplicate package entries during remediation updates.
+- Verifying expected API response structures and error status codes.
+
+### Assessment Activity Testing
+
+Additional automated tests were introduced through four independent CodeZero assessment activities:
+
+1. **Nested Lockfile Validation:** Tests malformed nested dependencies and valid recursive dependency structures.
+2. **OSV Response Reliability:** Tests response validation, vulnerability data handling, and API error scenarios.
+3. **Scan History Reliability:** Tests consistency between total, scanned, and skipped dependency counts.
+4. **Remediation Reliability:** Tests vulnerability updates across duplicate package entries, missing findings, and database errors.
+
+Each activity was tested independently on its respective Git branch using the Node.js test runner.
 
 ## 9. Important Limitations
 
@@ -262,7 +310,56 @@ Current automated test coverage includes:
 - Authentication and role-based access control.
 - Integration with CI/CD pipelines.
 
-## 11. Author
+## 11. CodeZero Assessment Activities
+
+The project was enhanced through four focused CodeZero activities. Each activity was implemented on a separate Git branch, tested, committed, and submitted through an individual pull request.
+
+| Activity | Improvement | Pull Request |
+|---|---|---|
+| Activity 1 | Added recursive validation for nested dependencies in legacy npm lockfiles. | [PR #1](https://github.com/manreetkaur910/DependencyShield/pull/1) |
+| Activity 2 | Hardened OSV.dev vulnerability response validation and error handling. | [PR #2](https://github.com/manreetkaur910/DependencyShield/pull/2) |
+| Activity 3 | Fixed dependency total inconsistencies in scan history. | [PR #3](https://github.com/manreetkaur910/DependencyShield/pull/3) |
+| Activity 4 | Fixed remediation updates when duplicate package entries exist in scan results. | [PR #4](https://github.com/manreetkaur910/DependencyShield/pull/4) |
+
+### AI Development Experience – Code0
+
+Code0 was used as an AI-assisted development tool during the development and improvement of DependencyShield. It helped analyze existing code, identify edge cases, refine implementation approaches, and assist with writing automated tests.
+
+The following four activities demonstrate how Code0 was used and how its suggested changes were independently verified.
+
+#### Activity 1: Nested Legacy Lockfile Validation
+
+- **Code0 assistance:** Assisted with analyzing recursive dependency parsing and identifying validation gaps in nested npm lockfile structures.
+- **Independent verification:** Reviewed the parser changes and tested malformed nested entries, invalid nested dependency structures, repeated package names in ancestor chains, and multiple nested branches.
+- **Outcome:** Improved recursive validation and added automated test coverage. All 14 tests passed on the activity branch.
+- **Pull Request:** [PR #1](https://github.com/manreetkaur910/DependencyShield/pull/1)
+
+#### Activity 2: OSV.dev Response Reliability
+
+- **Code0 assistance:** Assisted with reviewing vulnerability API response handling, identifying malformed response scenarios, and improving error handling.
+- **Independent verification:** Examined the response validation logic and ran automated tests for response structures, vulnerability details, invalid JSON, HTTP errors, and request failures.
+- **Outcome:** Improved reliability of OSV.dev response processing. All 14 tests passed on the activity branch.
+- **Pull Request:** [PR #2](https://github.com/manreetkaur910/DependencyShield/pull/2)
+
+#### Activity 3: Scan History Reliability
+
+- **Code0 assistance:** Assisted with investigating inconsistencies between dependency totals and the scanned and skipped dependency counts saved in scan history.
+- **Independent verification:** Reviewed the controller logic and tested duplicate dependency results, total-count consistency, and failure handling when vulnerability scanning fails.
+- **Outcome:** Improved consistency of persisted scan history and added controller-level tests. All 12 tests passed on the activity branch.
+- **Pull Request:** [PR #3](https://github.com/manreetkaur910/DependencyShield/pull/3)
+
+#### Activity 4: Duplicate Package Remediation
+
+- **Code0 assistance:** Assisted with investigating remediation failures when the same package appeared in multiple scan-result rows.
+- **Independent verification:** Reviewed the controller changes and tested vulnerability matching across duplicate package rows, missing vulnerability findings, and database save failures.
+- **Outcome:** Improved remediation handling for duplicate package entries while preserving expected API response codes. All 13 tests passed on the activity branch.
+- **Pull Request:** [PR #4](https://github.com/manreetkaur910/DependencyShield/pull/4)
+
+**Responsible AI-assisted development:** Code0 was used as a development assistant, not as a replacement for engineering judgment. Suggested changes were reviewed, tested, and validated independently. The developer remains responsible for understanding the implementation and its limitations.
+
+Each activity includes targeted automated tests covering the corresponding changes. The activities were tested independently on their respective branches.
+
+## 12. Author
 
 **Developed as a Software Developer Intern Assessment Project.**
 

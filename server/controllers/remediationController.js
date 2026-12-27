@@ -48,32 +48,33 @@ export const updateRemediationStatus = async (req, res) => {
       });
     }
 
-    // Find the affected dependency
-    const dependency = scan.results.find(
+    // Find all rows for the affected dependency
+    const dependencies = scan.results.filter(
       (item) => item.name === packageName
     );
 
-    if (!dependency) {
+    if (dependencies.length === 0) {
       return res.status(404).json({
         success: false,
         message: "Dependency not found in this scan"
       });
     }
 
-    // Find the specific vulnerability
-    const vulnerability = dependency.vulnerabilities.find(
-      (item) => item.id === vulnerabilityId
-    );
+    // A package may appear in multiple rows for different versions or paths.
+    const vulnerabilities = dependencies.flatMap(
+      (dependency) => dependency.vulnerabilities
+    ).filter((item) => item.id === vulnerabilityId);
 
-    if (!vulnerability) {
+    if (vulnerabilities.length === 0) {
       return res.status(404).json({
         success: false,
         message: "Vulnerability not found"
       });
     }
 
-    // Update remediation status
-    vulnerability.remediationStatus = status;
+    for (const vulnerability of vulnerabilities) {
+      vulnerability.remediationStatus = status;
+    }
 
     await scan.save();
 
@@ -83,7 +84,7 @@ export const updateRemediationStatus = async (req, res) => {
       data: {
         packageName,
         vulnerabilityId,
-        remediationStatus: vulnerability.remediationStatus
+        remediationStatus: status
       }
     });
 
