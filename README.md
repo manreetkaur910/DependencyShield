@@ -96,6 +96,34 @@ DependencyShield/
 └── README.md
 ```
 
+### Application Screenshots
+
+The following screenshots demonstrate the main features and workflows of DependencyShield.
+
+#### 1. Dashboard
+
+The main dashboard provides an overview of projects and vulnerability scanning activity.
+
+![DependencyShield Dashboard](screenshots/dashboard.png)
+
+#### 2. Dependency Scan Results
+
+Displays detected dependencies, vulnerability findings, severity information, and scan statistics.
+
+![Dependency Scan Results](screenshots/scan-results.png)
+
+#### 3. Vulnerability Details
+
+Provides detailed information about identified vulnerabilities, including advisory descriptions, affected versions, and available remediation information.
+
+![Vulnerability Details](screenshots/vulnerability-details.png)
+
+#### 4. Remediation Tracking
+
+Allows users to track vulnerability remediation through Open, In Progress, and Resolved statuses.
+
+![Remediation Tracking](screenshots/remediation-tracking.png)
+
 ## 5. Installation and Setup
 
 ### Prerequisites
@@ -292,6 +320,42 @@ The project was enhanced through four focused CodeZero activities. Each activity
 | Activity 2 | Hardened OSV.dev vulnerability response validation and error handling. | [PR #2](https://github.com/manreetkaur910/DependencyShield/pull/2) |
 | Activity 3 | Fixed dependency total inconsistencies in scan history. | [PR #3](https://github.com/manreetkaur910/DependencyShield/pull/3) |
 | Activity 4 | Fixed remediation updates when duplicate package entries exist in scan results. | [PR #4](https://github.com/manreetkaur910/DependencyShield/pull/4) |
+
+### AI Development Experience – Code0
+
+Code0 was used as an AI-assisted development tool during the development and improvement of DependencyShield. It helped analyze existing code, identify edge cases, refine implementation approaches, and assist with writing automated tests.
+
+The following four activities demonstrate how Code0 was used and how its suggested changes were independently verified.
+
+#### Activity 1: Nested Legacy Lockfile Validation
+
+- **Code0 assistance:** Assisted with analyzing recursive dependency parsing and identifying validation gaps in nested npm lockfile structures.
+- **Independent verification:** Reviewed the parser changes and tested malformed nested entries, invalid nested dependency structures, repeated package names in ancestor chains, and multiple nested branches.
+- **Outcome:** Improved recursive validation and added automated test coverage. All 14 tests passed on the activity branch.
+- **Pull Request:** [PR #1](https://github.com/manreetkaur910/DependencyShield/pull/1)
+
+#### Activity 2: OSV.dev Response Reliability
+
+- **Code0 assistance:** Assisted with reviewing vulnerability API response handling, identifying malformed response scenarios, and improving error handling.
+- **Independent verification:** Examined the response validation logic and ran automated tests for response structures, vulnerability details, invalid JSON, HTTP errors, and request failures.
+- **Outcome:** Improved reliability of OSV.dev response processing. All 14 tests passed on the activity branch.
+- **Pull Request:** [PR #2](https://github.com/manreetkaur910/DependencyShield/pull/2)
+
+#### Activity 3: Scan History Reliability
+
+- **Code0 assistance:** Assisted with investigating inconsistencies between dependency totals and the scanned and skipped dependency counts saved in scan history.
+- **Independent verification:** Reviewed the controller logic and tested duplicate dependency results, total-count consistency, and failure handling when vulnerability scanning fails.
+- **Outcome:** Improved consistency of persisted scan history and added controller-level tests. All 12 tests passed on the activity branch.
+- **Pull Request:** [PR #3](https://github.com/manreetkaur910/DependencyShield/pull/3)
+
+#### Activity 4: Duplicate Package Remediation
+
+- **Code0 assistance:** Assisted with investigating remediation failures when the same package appeared in multiple scan-result rows.
+- **Independent verification:** Reviewed the controller changes and tested vulnerability matching across duplicate package rows, missing vulnerability findings, and database save failures.
+- **Outcome:** Improved remediation handling for duplicate package entries while preserving expected API response codes. All 13 tests passed on the activity branch.
+- **Pull Request:** [PR #4](https://github.com/manreetkaur910/DependencyShield/pull/4)
+
+**Responsible AI-assisted development:** Code0 was used as a development assistant, not as a replacement for engineering judgment. Suggested changes were reviewed, tested, and validated independently. The developer remains responsible for understanding the implementation and its limitations.
 
 Each activity includes targeted automated tests covering the corresponding changes. The activities were tested independently on their respective branches.
 
