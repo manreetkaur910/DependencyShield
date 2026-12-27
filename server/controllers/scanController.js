@@ -57,7 +57,8 @@ export const runProjectScan = async (req, res) => {
       ecosystem: "npm",
       manifestSource: parsed.source,
       exactVersionsAvailable: parsed.exactVersionsAvailable,
-      totalDependencies: scanResult.totalDependencies,
+      totalDependencies:
+        scanResult.scannedDependencies + scanResult.skippedDependencies,
       scannedDependencies: scanResult.scannedDependencies,
       skippedDependencies: scanResult.skippedDependencies,
       vulnerableDependencies: scanResult.vulnerableDependencies,
