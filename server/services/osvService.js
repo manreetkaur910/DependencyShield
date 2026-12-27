@@ -5,6 +5,105 @@ const OSV_VULNERABILITY_URL = "https://api.osv.dev/v1/vulns";
 const BATCH_SIZE = 1000;
 const DETAIL_CONCURRENCY = 6;
 
+const isRecord = (value) =>
+  value !== null && typeof value === "object" && !Array.isArray(value);
+
+const validateOptionalArray = (value, field, validateItem) => {
+  if (value == null) {
+    return;
+  }
+
+  if (!Array.isArray(value) || !value.every(validateItem)) {
+    throw new Error(`Unexpected ${field} data from OSV API`);
+  }
+};
+
+const validateVulnerability = (vulnerability, expectedId) => {
+  if (
+    !isRecord(vulnerability) ||
+    vulnerability.id !== expectedId
+  ) {
+    throw new Error("Unexpected vulnerability detail from OSV API");
+  }
+
+  for (const field of ["summary", "details", "published", "modified"]) {
+    if (vulnerability[field] != null &&
+        typeof vulnerability[field] !== "string") {
+      throw new Error(`Unexpected vulnerability ${field} from OSV API`);
+    }
+  }
+
+  if (vulnerability.database_specific != null &&
+      !isRecord(vulnerability.database_specific)) {
+    throw new Error("Unexpected vulnerability database_specific from OSV API");
+  }
+
+  if (vulnerability.database_specific?.severity != null &&
+      typeof vulnerability.database_specific.severity !== "string") {
+    throw new Error("Unexpected vulnerability severity from OSV API");
+  }
+
+  validateOptionalArray(
+    vulnerability.aliases,
+    "vulnerability aliases",
+    (alias) => typeof alias === "string"
+  );
+  validateOptionalArray(
+    vulnerability.severity,
+    "vulnerability severity",
+    isRecord
+  );
+  validateOptionalArray(
+    vulnerability.references,
+    "vulnerability references",
+    (reference) => isRecord(reference) &&
+      typeof reference.url === "string"
+  );
+  validateOptionalArray(
+    vulnerability.affected,
+    "affected packages",
+    (affected) => {
+      if (!isRecord(affected)) {
+        return false;
+      }
+
+      if (affected.package != null && !isRecord(affected.package)) {
+        return false;
+      }
+
+      if (affected.package &&
+          ["name", "ecosystem"].some((field) =>
+            affected.package[field] != null &&
+            typeof affected.package[field] !== "string"
+          )) {
+        return false;
+      }
+
+      if (affected.versions != null &&
+          (!Array.isArray(affected.versions) ||
+            !affected.versions.every((version) =>
+              typeof version === "string"
+            ))) {
+        return false;
+      }
+
+      return affected.ranges == null ||
+        (Array.isArray(affected.ranges) &&
+          affected.ranges.every((range) =>
+            isRecord(range) &&
+            (range.type == null || typeof range.type === "string") &&
+            (range.events == null ||
+              (Array.isArray(range.events) &&
+                range.events.every((event) =>
+                  isRecord(event) &&
+                  (event.fixed == null ||
+                    typeof event.fixed === "string")
+                )))
+          ));
+    }
+  );
+};
+
 const chunkArray = (items, size) => {
   const chunks = [];
 
@@ -60,15 +159,24 @@ const formatVulnerability = (vulnerability) => ({
   source: "OSV.dev",
 });
 
-const postJSON = async (url, body, fetchImpl) => {
-  const response = await fetchImpl(url, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(20000),
-  });
+const requestJSON = async (url, options, fetchImpl) => {
+  let response;
+
+  try {
+    response = await fetchImpl(url, options);
+  } catch (error) {
+    const reason = error?.name === "TimeoutError" ||
+      error?.name === "AbortError"
+      ? "request timed out"
+      : "network request failed";
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`OSV API ${reason}: ${message}`);
+  }
+
+  if (!isRecord(response) || typeof response.ok !== "boolean" ||
+      typeof response.json !== "function") {
+    throw new Error("Unexpected HTTP response from OSV API");
+  }
 
   if (!response.ok) {
     throw new Error(
@@ -76,25 +184,33 @@ const postJSON = async (url, body, fetchImpl) => {
     );
   }
 
-  return response.json();
+  try {
+    return await response.json();
+  } catch (error) {
+    throw new Error(`Invalid JSON response from OSV API: ${error.message}`);
+  }
+};
+
+const postJSON = async (url, body, fetchImpl) => {
+  return requestJSON(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(20000),
+  }, fetchImpl);
 };
 
 const getVulnerabilityDetails = async (id, fetchImpl) => {
-  const response = await fetchImpl(
+  return requestJSON(
     `${OSV_VULNERABILITY_URL}/${encodeURIComponent(id)}`,
     {
       method: "GET",
       signal: AbortSignal.timeout(20000),
-    }
+    },
+    fetchImpl
   );
-
-  if (!response.ok) {
-    throw new Error(
-      `Failed to retrieve vulnerability ${id}: ${response.status}`
-    );
-  }
-
-  return response.json();
 };
 
 const mapWithConcurrency = async (items, limit, callback) => {
@@ -178,17 +294,29 @@ export const scanDependencies = async (
       fetchImpl
     );
 
-    if (
-      !Array.isArray(response.results) ||
-      response.results.length !== batch.length
-    ) {
+    if (!isRecord(response) || !Array.isArray(response.results) ||
+        response.results.length !== batch.length) {
       throw new Error("Unexpected response from OSV batch API");
     }
 
     response.results.forEach((result, index) => {
+      if (!isRecord(result)) {
+        throw new Error("Unexpected result from OSV batch API");
+      }
+
+      const vulnerabilities = result.vulns ?? [];
+      if (!Array.isArray(vulnerabilities) ||
+          !vulnerabilities.every((vulnerability) =>
+            isRecord(vulnerability) &&
+            typeof vulnerability.id === "string" &&
+            vulnerability.id.trim().length > 0
+          )) {
+        throw new Error("Unexpected vulnerability list from OSV batch API");
+      }
+
       queryResults.push({
         dependency: batch[index],
-        vulnerabilityIds: (result.vulns || []).map(
+        vulnerabilityIds: vulnerabilities.map(
           (vulnerability) => vulnerability.id
         ),
       });
@@ -204,7 +332,11 @@ export const scanDependencies = async (
   const vulnerabilityDetails = await mapWithConcurrency(
     vulnerabilityIds,
     DETAIL_CONCURRENCY,
-    (id) => getVulnerabilityDetails(id, fetchImpl)
+    async (id) => {
+      const vulnerability = await getVulnerabilityDetails(id, fetchImpl);
+      validateVulnerability(vulnerability, id);
+      return vulnerability;
+    }
   );
 
   const vulnerabilityMap = new Map(
