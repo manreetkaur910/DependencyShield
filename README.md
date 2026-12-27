@@ -225,23 +225,43 @@ The application queries vulnerabilities using package ecosystem, package name, a
 
 ## 8. Testing
 
-Backend tests use Node.js's built-in test runner.
+Backend tests use Node.js's built-in test runner to verify dependency parsing, vulnerability scanning, API response handling, and controller behavior.
 
-From the `server` directory:
+From the `server` directory, run:
 
 ```bash
 npm test
 ```
 
-Current automated test coverage includes:
+### Automated Test Coverage
 
-- Parsing modern npm lockfiles.
-- Preserving version specifications without a lockfile.
-- Handling scoped packages.
+The automated test suite includes:
+
+- Parsing modern npm lockfiles (versions 2 and 3).
+- Parsing legacy npm lockfiles (version 1).
+- Preserving version specifications when no lockfile is available.
+- Handling scoped packages and nested dependency paths.
 - Rejecting unsupported lockfile versions.
 - Validating malformed manifests and lockfile structures.
+- Recursively validating nested dependencies in legacy lockfiles.
 - Handling dependencies with unresolved versions.
-- Testing vulnerability scanning using mocked API responses.
+- Testing vulnerability scanning using mocked OSV.dev API responses.
+- Validating OSV.dev batch response structures and vulnerability details.
+- Handling API errors, invalid JSON responses, and request failures.
+- Maintaining consistent dependency totals in scan history.
+- Handling duplicate package entries during remediation updates.
+- Verifying expected API response structures and error status codes.
+
+### Assessment Activity Testing
+
+Additional automated tests were introduced through four independent CodeZero assessment activities:
+
+1. **Nested Lockfile Validation:** Tests malformed nested dependencies and valid recursive dependency structures.
+2. **OSV Response Reliability:** Tests response validation, vulnerability data handling, and API error scenarios.
+3. **Scan History Reliability:** Tests consistency between total, scanned, and skipped dependency counts.
+4. **Remediation Reliability:** Tests vulnerability updates across duplicate package entries, missing findings, and database errors.
+
+Each activity was tested independently on its respective Git branch using the Node.js test runner.
 
 ## 9. Important Limitations
 
@@ -262,7 +282,20 @@ Current automated test coverage includes:
 - Authentication and role-based access control.
 - Integration with CI/CD pipelines.
 
-## 11. Author
+## 11. CodeZero Assessment Activities
+
+The project was enhanced through four focused CodeZero activities. Each activity was implemented on a separate Git branch, tested, committed, and submitted through an individual pull request.
+
+| Activity | Improvement | Pull Request |
+|---|---|---|
+| Activity 1 | Added recursive validation for nested dependencies in legacy npm lockfiles. | [PR #1](https://github.com/manreetkaur910/DependencyShield/pull/1) |
+| Activity 2 | Hardened OSV.dev vulnerability response validation and error handling. | [PR #2](https://github.com/manreetkaur910/DependencyShield/pull/2) |
+| Activity 3 | Fixed dependency total inconsistencies in scan history. | [PR #3](https://github.com/manreetkaur910/DependencyShield/pull/3) |
+| Activity 4 | Fixed remediation updates when duplicate package entries exist in scan results. | [PR #4](https://github.com/manreetkaur910/DependencyShield/pull/4) |
+
+Each activity includes targeted automated tests covering the corresponding changes. The activities were tested independently on their respective branches.
+
+## 12. Author
 
 **Developed as a Software Developer Intern Assessment Project.**
 
