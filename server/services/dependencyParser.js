@@ -1,4 +1,3 @@
-
 /**
  * DependencyShield - npm dependency parser
  *
@@ -108,6 +107,21 @@ const parseLegacyLockfile = (lockfile, manifest) => {
     if (!dependencyTree) return;
 
     for (const [name, details] of Object.entries(dependencyTree)) {
+      if (!isValidObject(details)) {
+        throw new Error(
+          "Invalid package-lock.json: invalid dependency entry"
+        );
+      }
+
+      if (
+        details.dependencies !== undefined &&
+        !isValidObject(details.dependencies)
+      ) {
+        throw new Error(
+          "Invalid package-lock.json: nested dependencies must be an object"
+        );
+      }
+
       const currentPath = parentPath
         ? `${parentPath}/node_modules/${name}`
         : `node_modules/${name}`;

@@ -157,3 +157,141 @@ test("rejects malformed lockfile package entries", () => {
     /Invalid package-lock.json/
   );
 });
+
+test("rejects a null dependency entry nested in a legacy lockfile", () => {
+  assert.throws(
+    () =>
+      parseDependencies(manifest, {
+        lockfileVersion: 1,
+        dependencies: {
+          express: {
+            version: "4.21.2",
+            dependencies: {
+              debug: null,
+            },
+          },
+        },
+      }),
+    /invalid dependency entry/
+  );
+});
+
+test("rejects an invalid nested dependencies value in a legacy lockfile", () => {
+  assert.throws(
+    () =>
+      parseDependencies(manifest, {
+        lockfileVersion: 1,
+        dependencies: {
+          express: {
+            version: "4.21.2",
+            dependencies: {
+              debug: {
+                version: "4.4.0",
+                dependencies: "invalid",
+              },
+            },
+          },
+        },
+      }),
+    /nested dependencies must be an object/
+  );
+});
+
+test("accepts a repeated package name in a legacy ancestor chain", () => {
+  const result = parseDependencies(
+    { name: "demo-app" },
+    {
+      lockfileVersion: 1,
+      dependencies: {
+        alpha: {
+          version: "1.0.0",
+          dependencies: {
+            beta: {
+              version: "2.0.0",
+              dependencies: {
+                alpha: {
+                  version: "3.0.0",
+                },
+              },
+            },
+          },
+        },
+      },
+    }
+  );
+
+  assert.deepEqual(
+    result.dependencies.map(({ name, dependencyPath }) => ({
+      name,
+      dependencyPath,
+    })),
+    [
+      { name: "alpha", dependencyPath: "node_modules/alpha" },
+      {
+        name: "beta",
+        dependencyPath: "node_modules/alpha/node_modules/beta",
+      },
+      {
+        name: "alpha",
+        dependencyPath:
+          "node_modules/alpha/node_modules/beta/node_modules/alpha",
+      },
+    ]
+  );
+});
+
+test("uses the correct dependency paths for multiple legacy nested branches", () => {
+  const result = parseDependencies(
+    { name: "demo-app" },
+    {
+      lockfileVersion: 1,
+      dependencies: {
+        alpha: {
+          version: "1.0.0",
+          dependencies: {
+            beta: {
+              version: "2.0.0",
+              dependencies: {
+                left: { version: "3.0.0" },
+              },
+            },
+            gamma: {
+              version: "4.0.0",
+              dependencies: {
+                right: { version: "5.0.0" },
+              },
+            },
+          },
+        },
+      },
+    }
+  );
+
+  assert.deepEqual(
+    result.dependencies.map(({ name, dependencyPath }) => ({
+      name,
+      dependencyPath,
+    })),
+    [
+      { name: "alpha", dependencyPath: "node_modules/alpha" },
+      {
+        name: "beta",
+        dependencyPath: "node_modules/alpha/node_modules/beta",
+      },
+      {
+        name: "left",
+        dependencyPath:
+          "node_modules/alpha/node_modules/beta/node_modules/left",
+      },
+      {
+        name: "gamma",
+        dependencyPath: "node_modules/alpha/node_modules/gamma",
+      },
+      {
+        name: "right",
+        dependencyPath:
+          "node_modules/alpha/node_modules/gamma/node_modules/right",
+      },
+    ]
+  );
+});
